@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TokoBaju Cloud - Belanja Online</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>TokoBaju.Cloud</h1>
+        <div class="cart-icon" style="font-weight: bold; font-size: 18px;">
+            🛒 Keranjang: <span id="cart-count" style="background: #e74c3c; padding: 2px 8px; border-radius: 10px;">0</span>
+        </div>
+    </header>
+
+    <main id="katalog">
+        <!-- Produk akan dimuat secara otomatis di sini oleh JavaScript -->
+    </main>
+
+    <!-- Pop-up Notifikasi -->
+    <div id="notif" class="notif"></div>
+
+    <!-- Tombol Checkout Melayang -->
+    <button class="btn-checkout" onclick="checkout()">Checkout Sekarang</button>
+
+    <script>
+        let cart = [];
+        
+        // Fungsi untuk mengambil data produk dari API backend
+        async function loadProduk() {
+            try {
+                const response = await fetch('/api/produk');
+                const data = await response.json();
+                
+                const katalog = document.getElementById('katalog');
+                katalog.innerHTML = ''; // Kosongkan kontainer sebelum diisi
+                
+                // Looping data produk dan buat tampilan kartu
+                data.forEach(prod => {
+                    // Jika stok habis, nonaktifkan tombol beli
+                    const tombolDisabled = prod.stok <= 0 ? 'disabled style="background:#bdc3c7; cursor:not-allowed;"' : '';
+                    const teksTombol = prod.stok <= 0 ? 'Stok Habis' : 'Beli';
+
+                    katalog.innerHTML += `
+                        <div class="card">
+                            <img src="${prod.gambar}" alt="${prod.nama}">
+                            <h3>${prod.nama}</h3>
+                            <p class="harga">Rp ${prod.harga.toLocaleString('id-ID')}</p>
+                            <p class="stok">Sisa Stok: ${prod.stok}</p>
+                            <button onclick="tambahKeCart(${prod.id}, '${prod.nama}', ${prod.harga})" ${tombolDisabled}>
+                                ${teksTombol}
+                            </button>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                console.error("Gagal memuat produk:", error);
+            }
+        }
+
+        // Fungsi saat tombol "Beli" ditekan
+        function tambahKeCart(id, nama, harga) {
+            // Cek apakah barang sudah ada di keranjang
+            const existingItem = cart.find(item => item.id === id);
+            
+            if (existingItem) {
+                existingItem.qty += 1;
+            } else {
+                cart.push({ id, nama, harga, qty: 1 });
+            }
+            
+            updateCartCount();
+            showNotif(`${nama} masuk keranjang!`);
+        }
+
+        // Update angka di ikon keranjang
+        function updateCartCount() {
+            const totalItem = cart.reduce((sum, item) => sum + item.qty, 0);
+            document.getElementById('cart-count').innerText = totalItem;
+        }
+
+        // Fungsi untuk melakukan checkout ke backend
+        async function checkout() {
+            if (cart.length === 0) {
+                return alert("Keranjang Anda masih kosong. Silakan pilih barang dulu!");
+            }
+            
+            // Konfirmasi sebelum membeli
+            if (!confirm("Apakah Anda yakin ingin memproses pesanan ini?")) return;
+
+            try {
+                // Kirim data keranjang ke API backend
+                const response = await fetch('/api/checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cart: cart })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert(`✅ ${result.message}\nTotal Pembayaran: Rp ${result.order.total.toLocaleString('id-ID')}`);
+                    
+                    // Reset keranjang setelah berhasil
+                    cart = [];
+                    updateCartCount();
+                    loadProduk(); // Refresh halaman untuk memperbarui stok
+                } else {
+                    alert("Gagal checkout: " + result.message);
+                }
+            } catch (error) {
+                console.error("Error saat checkout:", error);
+                alert("Terjadi kesalahan sistem.");
+            }
+        }
+
+        // Menampilkan notifikasi melayang
+        function showNotif(msg) {
+            const notif = document.getElementById('notif');
+            notif.innerText = msg;
+            notif.style.display = 'block';
+            
+            // Hilangkan notif setelah 2 detik
+            setTimeout(() => {
+                notif.style.display = 'none';
+            }, 2000);
+        }
+
+        // Jalankan fungsi loadProduk saat halaman pertama kali dibuka
+        loadProduk();
+    </script>
+</body>
+</html>

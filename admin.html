@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - TokoBaju Cloud</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Admin Dashboard</h1>
+        <a href="/" style="color:#3498db; background:white; padding:8px 15px; border-radius:5px;">Lihat Toko</a>
+    </header>
+
+    <main>
+        <!-- Form Tambah Produk (Fitur Create) -->
+        <div class="form-container">
+            <h3>Tambah Produk Baru</h3>
+            <input type="text" id="nama" placeholder="Nama Produk (Contoh: Kemeja Batik)" required>
+            <input type="number" id="harga" placeholder="Harga dalam Angka (Contoh: 120000)" required>
+            <input type="number" id="stok" placeholder="Jumlah Stok (Contoh: 15)" required>
+            <button onclick="tambahProduk()">Simpan Produk Baru</button>
+        </div>
+
+        <!-- List Produk (Fitur Read) -->
+        <div id="list-produk" class="admin-list">
+            <h3>Daftar Produk Saat Ini</h3>
+            <p>Memuat data...</p>
+        </div>
+    </main>
+
+    <script>
+        // Fungsi untuk menampilkan daftar produk di halaman admin
+        async function loadProdukAdmin() {
+            try {
+                const response = await fetch('/api/produk');
+                const data = await response.json();
+                
+                const list = document.getElementById('list-produk');
+                list.innerHTML = '<h3>Daftar Produk Saat Ini</h3>';
+                
+                if (data.length === 0) {
+                    list.innerHTML += '<p>Belum ada produk.</p>';
+                    return;
+                }
+
+                // Looping produk
+                data.forEach(p => {
+                    list.innerHTML += `
+                        <p>
+                            <span><b>${p.nama}</b></span>
+                            <span>Rp ${p.harga.toLocaleString('id-ID')} (Stok: ${p.stok})</span>
+                        </p>
+                    `;
+                });
+            } catch (error) {
+                console.error("Gagal memuat data admin:", error);
+            }
+        }
+
+        // Fungsi untuk menambah produk baru
+        async function tambahProduk() {
+            const nama = document.getElementById('nama').value;
+            const harga = document.getElementById('harga').value;
+            const stok = document.getElementById('stok').value;
+
+            // Validasi input kosong
+            if(!nama || !harga || !stok) {
+                return alert("Harap isi semua kolom data produk!");
+            }
+
+            try {
+                // Kirim data ke backend
+                const response = await fetch('/api/produk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nama, harga, stok })
+                });
+
+                if (response.ok) {
+                    alert("✅ Produk berhasil ditambahkan ke database!");
+                    
+                    // Kosongkan form input
+                    document.getElementById('nama').value = '';
+                    document.getElementById('harga').value = '';
+                    document.getElementById('stok').value = '';
+                    
+                    // Refresh daftar produk
+                    loadProdukAdmin();
+                } else {
+                    alert("Gagal menambahkan produk.");
+                }
+            } catch (error) {
+                console.error("Error tambah produk:", error);
+                alert("Terjadi kesalahan sistem.");
+            }
+        }
+
+        // Jalankan saat halaman admin dibuka
+        loadProdukAdmin();
+    </script>
+</body>
+</html>
